@@ -2,7 +2,7 @@
 
 **My Folder Info** là ứng dụng Windows viết bằng C# / WinForms (.NET 8) để quét thư mục, lưu cây thư mục dưới dạng XML, so sánh hai cây thư mục, tìm kiếm và quản lý thông tin thư mục/tập tin.
 
-- **Phiên bản hiện tại:** 2.1.2
+- **Phiên bản hiện tại:** 2.1.3
 - **Nền tảng:** Windows 10 (1607 trở lên) / Windows 11, x64
 - **Giao diện:** Tiếng Việt, English
 - **Tác giả:** DongMT Nguyen — sản phẩm từ năm 2009
@@ -133,14 +133,14 @@ Khi chọn **Hỗ Trợ → Cập nhật**, ứng dụng sẽ:
 
 ```json
 {
-  "version": "2.1.2",
-  "url": "https://github.com/dongmt2-crypto/MyFolderInfo/releases/download/v2.1.2/MyFolderInfo-Setup-2.1.2-x64.exe",
+  "version": "2.1.3",
+  "url": "https://github.com/dongmt2-crypto/MyFolderInfo/releases/download/v2.1.3/MyFolderInfo-Setup-2.1.3-x64.exe",
   "sha256": "<64 ký tự hex>",
-  "size": 51448999,
+  "size": 51442849,
   "notes": "Ghi chú phát hành",
-  "portableUrl": "https://github.com/dongmt2-crypto/MyFolderInfo/releases/download/v2.1.2/MyFolderInfo-2.1.2-win-x64-portable.zip",
+  "portableUrl": "https://github.com/dongmt2-crypto/MyFolderInfo/releases/download/v2.1.3/MyFolderInfo-2.1.3-win-x64-portable.zip",
   "portableSha256": "<64 ký tự hex>",
-  "portableSize": 67011631
+  "portableSize": 67011629
 }
 ```
 
