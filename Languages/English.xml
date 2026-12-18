@@ -1034,6 +1034,30 @@
 </dsname>
 
 <dsname>
+<form>frmMain</form>
+    <tag>058</tag>
+    <gia_tri>The portable update has been downloaded. The app will replace its files and restart.</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>059</tag>
+    <gia_tri>Create Desktop shortcut</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>060</tag>
+    <gia_tri>Desktop shortcut created: {0}</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>061</tag>
+    <gia_tri>Could not create the Desktop shortcut: {0}</gia_tri>
+</dsname>
+
+<dsname>
 <form>frmScanMode</form>
     <tag>000</tag>
     <gia_tri>Scan folder</gia_tri>

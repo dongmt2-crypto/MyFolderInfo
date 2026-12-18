@@ -54,7 +54,7 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -SkipInst
 powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -SkipPortable
 
 # Đặt version khác với <Version> trong MyFolderInfo.csproj
-powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -Version 2.1.1
+powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -Version 2.1.2
 
 # Đặt URL tải installer và ghi chú phát hành trong update.json
 powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 `
@@ -69,19 +69,25 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 `
 Quy trình phát hành:
 
 1. Build với `-UpdateBaseUrl` trỏ tới nơi bạn sẽ upload file setup (mặc định là GitHub Releases `https://github.com/dongmt2-crypto/MyFolderInfo/releases/download/v<version>`).
-2. Upload file `MyFolderInfo-Setup-<version>-x64.exe` lên URL đó.
+2. Upload `MyFolderInfo-Setup-<version>-x64.exe` và `MyFolderInfo-<version>-win-x64-portable.zip` (cùng `SHA256SUMS.txt` nếu muốn) lên URL đó.
 3. Upload `artifacts\dist\update.json` lên URL manifest (mặc định: `update.json` ở nhánh `master` của repo, hoặc URL bạn đặt trong `Update_Url`).
-4. Khi người dùng bấm **Hỗ Trợ → Cập nhật**, app tải `update.json`, hỏi người dùng đồng ý, tải installer, kiểm tra SHA-256, chạy cài đặt im lặng và tự khởi động lại bản mới.
+4. Khi người dùng bấm **Hỗ Trợ → Cập nhật**, app tải `update.json`, hỏi người dùng đồng ý, kiểm tra SHA-256 rồi:
+   - bản cài: chạy installer im lặng rồi mở bản đã cài;
+   - bản portable (không có `unins000.exe` cạnh `.exe`): tải gói portable ZIP, giải nén đè lên thư mục ứng dụng, giữ nguyên `Config.xml`, `Options.xml`, `Events.xml`, rồi mở lại đúng file portable (đã là bản mới);
+   - nếu thiếu gói portable hoặc thư mục không ghi được: chạy installer và mở bản đã cài thay vì file portable cũ.
 
-Định dạng `update.json`:
+Định dạng `update.json` (script build đã tự sinh các trường portable khi có tạo ZIP):
 
 ```json
 {
-  "version": "2.1.1",
-  "url": "https://my-server.example.com/MyFolderInfo/MyFolderInfo-Setup-2.1.1-x64.exe",
+  "version": "2.1.2",
+  "url": "https://my-server.example.com/MyFolderInfo/MyFolderInfo-Setup-2.1.2-x64.exe",
   "sha256": "<64 ký tự hex>",
   "size": 51453952,
-  "notes": "Ghi chú phát hành (không bắt buộc)"
+  "notes": "Ghi chú phát hành (không bắt buộc)",
+  "portableUrl": "https://my-server.example.com/MyFolderInfo/MyFolderInfo-2.1.2-win-x64-portable.zip",
+  "portableSha256": "<64 ký tự hex>",
+  "portableSize": 67000000
 }
 ```
 
@@ -89,14 +95,15 @@ Quy trình phát hành:
 
 - Toàn bộ bản publish self-contained vào `%LOCALAPPDATA%\Programs\My Folder Info` (cài theo người dùng, **không cần quyền admin**).
   Lý do: ứng dụng đọc/ghi `Config.xml`, `Options.xml`, `Events.xml` ngay cạnh file `.exe`, nên thư mục cài phải ghi được bởi người dùng thường.
-- Shortcut trong Start Menu (và shortcut Desktop nếu chọn trong lúc cài).
+- Shortcut trong Start Menu và Desktop (Desktop được bật sẵn mặc định; có thể bỏ chọn khi cài).
+- Bản portable có thêm **Công cụ → Tạo shortcut Desktop** để tạo shortcut trên Desktop trỏ tới đúng file portable đang chạy.
 - Mục **Apps & features** để gỡ cài đặt.
 - Khi nâng cấp/ghi đè, `Config.xml`, `Options.xml`, `Events.xml` đang có **không bị ghi đè**; các file chương trình, `Languages`, `Images` được cập nhật.
 - Khi gỡ cài đặt, thư mục cài và các file `.bak`/`.tmp` do ứng dụng tạo sẽ được dọn. Log lỗi trong `%LOCALAPPDATA%\MyFolderInfo` được giữ lại.
 
 ## Ghi chú
 
-- Version mặc định lấy từ `<Version>` trong `MyFolderInfo.csproj` (hiện tại `2.1.1`).
+- Version mặc định lấy từ `<Version>` trong `MyFolderInfo.csproj` (hiện tại `2.1.2`).
 - Ứng dụng chỉ hỗ trợ Windows 10 1607+ / Windows 11 x64 (do dùng .NET 8 và `win-x64`).
 - Nếu muốn ký số (code signing), ký file setup sau khi build bằng `signtool` với chứng chỉ của bạn.
-- Có thể mở trực tiếp `MyFolderInfo.iss` bằng Inno Setup IDE sau khi đã publish vào `artifacts\publish\win-x64`; khi đó version mặc định trong script là `2.1.1` (nhớ đồng bộ với csproj).
+- Có thể mở trực tiếp `MyFolderInfo.iss` bằng Inno Setup IDE sau khi đã publish vào `artifacts\publish\win-x64`; khi đó version mặc định trong script là `2.1.2` (nhớ đồng bộ với csproj).

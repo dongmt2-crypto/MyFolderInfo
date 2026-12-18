@@ -24,25 +24,37 @@ namespace MyFolderInfo.Model
         public string Sha256 { get; set; }
 
         public string Notes { get; set; }
+
+        /// <summary>Optional portable ZIP URL; present when the release ships a portable package.</summary>
+        public Uri PortableUrl { get; set; }
+
+        /// <summary>SHA-256 of the portable ZIP when <see cref="PortableUrl"/> is present.</summary>
+        public string PortableSha256 { get; set; }
     }
 
     /// <summary>
-    /// Checks an update manifest on the server, downloads the installer, verifies its
-    /// SHA-256 and hands off to the installer so it can replace the running app.
+    /// Checks an update manifest on the server, downloads the installer or portable ZIP,
+    /// verifies its SHA-256 and hands off to a helper that replaces the running app.
     /// </summary>
     /// <remarks>
     /// The manifest is a small JSON document, for example:
     /// <code>
     /// {
-    ///   "version": "2.1.0",
-    ///   "url": "https://example.com/MyFolderInfo/MyFolderInfo-Setup-2.1.0-x64.exe",
+    ///   "version": "2.1.2",
+    ///   "url": "https://example.com/MyFolderInfo/MyFolderInfo-Setup-2.1.2-x64.exe",
     ///   "sha256": "…64 hex characters…",
+    ///   "portableUrl": "https://example.com/MyFolderInfo/MyFolderInfo-2.1.2-win-x64-portable.zip",
+    ///   "portableSha256": "…64 hex characters…",
     ///   "notes": "What changed in this release."
     /// }
     /// </code>
-    /// <c>url</c> may be relative to the manifest URL. The default manifest location can be
-    /// overridden with the <c>Update_Url</c> entry in Options.xml (or the
-    /// MYFOLDERINFO_UPDATE_URL environment variable).
+    /// <c>url</c> and <c>portableUrl</c> may be relative to the manifest URL. The default
+    /// manifest location can be overridden with the <c>Update_Url</c> entry in Options.xml
+    /// (or the MYFOLDERINFO_UPDATE_URL environment variable).
+    /// A portable build (no <c>unins000.exe</c> next to the executable) updates in place from
+    /// the portable ZIP when the manifest provides one, keeping the user's Config.xml,
+    /// Options.xml and Events.xml; otherwise it falls back to the installer and starts the
+    /// newly installed copy instead of the old portable executable.
     /// </remarks>
     internal static class UpdateService
     {
@@ -229,6 +241,32 @@ namespace MyFolderInfo.Model
                     "Update manifest has a missing or invalid 'sha256' (expected 64 hex characters).");
             }
 
+            Uri portableUri = null;
+            string portableHash = null;
+            string portableUrl = GetString(root, "portableUrl") ?? GetString(root, "portable_url");
+            if (!string.IsNullOrWhiteSpace(portableUrl))
+            {
+                if (!Uri.TryCreate(manifestUri, portableUrl.Trim(), out portableUri)
+                    || (portableUri.Scheme != Uri.UriSchemeHttps && portableUri.Scheme != Uri.UriSchemeHttp))
+                {
+                    throw new InvalidDataException("Update manifest has an invalid 'portableUrl'.");
+                }
+
+                if (manifestUri.Scheme == Uri.UriSchemeHttps && portableUri.Scheme != Uri.UriSchemeHttps)
+                {
+                    throw new InvalidDataException("Update manifest portable URL must use HTTPS.");
+                }
+
+                portableHash = (GetString(root, "portableSha256")
+                    ?? GetString(root, "portable_sha256")
+                    ?? string.Empty).Trim().ToLowerInvariant();
+                if (!IsHexSha256(portableHash))
+                {
+                    throw new InvalidDataException(
+                        "Update manifest has an invalid 'portableSha256' (expected 64 hex characters).");
+                }
+            }
+
             return new UpdateManifest
             {
                 Version = version.Trim(),
@@ -236,14 +274,113 @@ namespace MyFolderInfo.Model
                 DownloadUrl = downloadUri,
                 Sha256 = hash,
                 Notes = notes.Trim(),
+                PortableUrl = portableUri,
+                PortableSha256 = portableHash,
             };
         }
 
         public static string GetDownloadPath(UpdateManifest manifest)
         {
             string folder = Path.Combine(Path.GetTempPath(), "MyFolderInfoUpdate");
-            string fileName = $"MyFolderInfo-Setup-{manifest.ParsedVersion}-x64.exe";
+            string fileName = $"MyFolderInfo-Setup-{FormatVersion(manifest.ParsedVersion)}-x64.exe";
             return Path.Combine(folder, fileName);
+        }
+
+        /// <summary>
+        /// Builds a download descriptor for the portable ZIP, or null when the manifest does
+        /// not advertise a portable package.
+        /// </summary>
+        public static UpdateManifest SelectPortablePackage(UpdateManifest manifest)
+        {
+            if (manifest == null)
+            {
+                throw new ArgumentNullException(nameof(manifest));
+            }
+
+            if (manifest.PortableUrl == null)
+            {
+                return null;
+            }
+
+            return new UpdateManifest
+            {
+                Version = manifest.Version,
+                ParsedVersion = manifest.ParsedVersion,
+                DownloadUrl = manifest.PortableUrl,
+                Sha256 = manifest.PortableSha256,
+                Notes = manifest.Notes,
+            };
+        }
+
+        /// <summary>Temporary path for the portable ZIP described by the manifest.</summary>
+        public static string GetPortableDownloadPath(UpdateManifest manifest)
+        {
+            if (manifest == null)
+            {
+                throw new ArgumentNullException(nameof(manifest));
+            }
+
+            string folder = Path.Combine(Path.GetTempPath(), "MyFolderInfoUpdate");
+            string fileName = $"MyFolderInfo-{FormatVersion(manifest.ParsedVersion)}-win-x64-portable.zip";
+            return Path.Combine(folder, fileName);
+        }
+
+        /// <summary>
+        /// True when the running executable is not next to an Inno Setup uninstaller, which
+        /// means it was unpacked from the portable ZIP rather than installed.
+        /// </summary>
+        public static bool IsPortableInstall(string appPath)
+        {
+            if (string.IsNullOrWhiteSpace(appPath))
+            {
+                return false;
+            }
+
+            string directory = Path.GetDirectoryName(appPath);
+            if (string.IsNullOrEmpty(directory))
+            {
+                return false;
+            }
+
+            return !File.Exists(Path.Combine(directory, "unins000.exe"));
+        }
+
+        /// <summary>
+        /// Probes a directory by creating and deleting a small file. Portable updates need a
+        /// writable application folder; Program Files and read-only media do not qualify.
+        /// </summary>
+        public static bool IsWritableDirectory(string directory)
+        {
+            if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+            {
+                return false;
+            }
+
+            string probe = Path.Combine(directory, ".mfi-write-" + Guid.NewGuid().ToString("N") + ".tmp");
+            try
+            {
+                using (new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose))
+                {
+                }
+
+                return true;
+            }
+            catch
+            {
+                try
+                {
+                    if (File.Exists(probe))
+                    {
+                        File.Delete(probe);
+                    }
+                }
+                catch
+                {
+                    // Best effort; the write probe already answered the question.
+                }
+
+                return false;
+            }
         }
 
         public static async Task DownloadAndVerifyAsync(
@@ -358,24 +495,95 @@ namespace MyFolderInfo.Model
         /// <summary>
         /// Starts a hidden helper that runs the downloaded installer silently, deletes the
         /// temporary installer when it succeeds, and then launches the updated application.
-        /// The caller must close the current app so its files are unlocked.
+        /// The helper resolves the installed executable from the uninstall registry key so a
+        /// portable copy that was upgraded through the installer opens the newly installed
+        /// build instead of relaunching the old portable file. The caller must close the
+        /// current app so its files are unlocked.
         /// </summary>
         public static void StartInstallerAndRestart(string installerPath, string appPath)
         {
-            string safeInstaller = installerPath.Replace("'", "''");
-            string safeApp = appPath.Replace("'", "''");
+            const string uninstallKey =
+                @"HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{B9C9C4B4-AD26-40D2-9B1D-E250BFCA580F}_is1";
 
             string script =
                 "$ErrorActionPreference = 'SilentlyContinue'; " +
                 "Start-Sleep -Milliseconds 900; " +
-                "$p = Start-Process -FilePath '" + safeInstaller + "' " +
+                "$p = Start-Process -FilePath '" + EscapePowerShell(installerPath) + "' " +
                 "-ArgumentList '/SILENT','/NORESTART','/CLOSEAPPLICATIONS','/FORCECLOSEAPPLICATIONS' -Wait -PassThru; " +
                 "if ($p -and $p.ExitCode -eq 0) { " +
-                "Remove-Item -LiteralPath '" + safeInstaller + "' -Force -ErrorAction SilentlyContinue; " +
-                "Start-Sleep -Milliseconds 300; " +
-                "Start-Process -FilePath '" + safeApp + "'; " +
+                "Remove-Item -LiteralPath '" + EscapePowerShell(installerPath) + "' -Force -ErrorAction SilentlyContinue; " +
+                "Start-Sleep -Milliseconds 400; " +
+                "$target = '" + EscapePowerShell(appPath) + "'; " +
+                "$loc = (Get-ItemProperty -Path '" + EscapePowerShell(uninstallKey) + "' -ErrorAction SilentlyContinue).InstallLocation; " +
+                "if ($loc) { " +
+                "$candidate = Join-Path $loc 'MyFolderInfo.exe'; " +
+                "if (Test-Path -LiteralPath $candidate) { $target = $candidate } }; " +
+                "if (-not (Test-Path -LiteralPath $target)) { " +
+                "$candidate = Join-Path $env:LOCALAPPDATA 'Programs\\My Folder Info\\MyFolderInfo.exe'; " +
+                "if (Test-Path -LiteralPath $candidate) { $target = $candidate } }; " +
+                "Start-Process -FilePath $target; " +
                 "}";
 
+            StartHiddenPowerShell(script);
+        }
+
+        /// <summary>
+        /// Starts a hidden helper that waits for the running portable app to exit, extracts the
+        /// verified portable ZIP over the app directory (never overwriting Config.xml,
+        /// Options.xml or Events.xml), removes the ZIP and relaunches the same executable, now
+        /// the new version. The caller must close the current app so its files are unlocked.
+        /// </summary>
+        public static void StartPortableUpdateAndRestart(string zipPath, string appPath, int processId)
+        {
+            const string extract =
+                "Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
+                "[System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $stage);";
+
+            string script =
+                "$ErrorActionPreference = 'Stop'; " +
+                "for ($i = 0; $i -lt 120; $i++) { " +
+                "if (-not (Get-Process -Id " + processId.ToString(CultureInfo.InvariantCulture) +
+                " -ErrorAction SilentlyContinue)) { break }; " +
+                "Start-Sleep -Milliseconds 500 }; " +
+                "Start-Sleep -Milliseconds 400; " +
+                "$zip = '" + EscapePowerShell(zipPath) + "'; " +
+                "$app = '" + EscapePowerShell(appPath) + "'; " +
+                "$dir = Split-Path -Parent $app; " +
+                "$stage = Join-Path $env:TEMP ('MyFolderInfoUpdate\\stage-' + [guid]::NewGuid().ToString('N')); " +
+                "try { " +
+                "New-Item -ItemType Directory -Force -Path $stage | Out-Null; " +
+                extract + " " +
+                "foreach ($name in @('Config.xml','Options.xml','Events.xml')) { " +
+                "$p = Join-Path $stage $name; " +
+                "if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }; " +
+                "$ok = $true; " +
+                "Get-ChildItem -LiteralPath $stage -Recurse -Force | ForEach-Object { " +
+                "$rel = $_.FullName.Substring($stage.Length).TrimStart('\\'); " +
+                "$dest = Join-Path $dir $rel; " +
+                "if ($_.PSIsContainer) { " +
+                "New-Item -ItemType Directory -Force -Path $dest | Out-Null " +
+                "} else { " +
+                "$parent = Split-Path -Parent $dest; " +
+                "if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }; " +
+                "$copied = $false; " +
+                "for ($try = 0; $try -lt 20 -and -not $copied; $try++) { " +
+                "try { Copy-Item -LiteralPath $_.FullName -Destination $dest -Force -ErrorAction Stop; $copied = $true } " +
+                "catch { Start-Sleep -Milliseconds 500 } }; " +
+                "if (-not $copied) { $ok = $false } } }; " +
+                "if ($ok) { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue } " +
+                "else { Add-Content -LiteralPath (Join-Path $dir 'update-error.log') -Value ('Could not copy every portable update file from ' + $zip) } " +
+                "} catch { " +
+                "Add-Content -LiteralPath (Join-Path $dir 'update-error.log') -Value ('Portable update failed: ' + $_.Exception.Message + ' (' + $zip + ')') " +
+                "} finally { " +
+                "Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue; " +
+                "Start-Process -FilePath $app " +
+                "}";
+
+            StartHiddenPowerShell(script);
+        }
+
+        private static void StartHiddenPowerShell(string script)
+        {
             string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
             var startInfo = new ProcessStartInfo
             {
@@ -387,6 +595,11 @@ namespace MyFolderInfo.Model
             };
 
             Process.Start(startInfo);
+        }
+
+        private static string EscapePowerShell(string value)
+        {
+            return (value ?? string.Empty).Replace("'", "''");
         }
 
         private static string GetString(JsonElement root, string name)

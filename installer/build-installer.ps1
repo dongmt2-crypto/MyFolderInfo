@@ -274,11 +274,17 @@ if (-not $SkipInstaller -and $setupPath) {
     $setupName = Split-Path -Leaf $setupPath
     $downloadUrl = $UpdateBaseUrl.TrimEnd('/') + '/' + $setupName
     $manifest = [ordered]@{
-        version = $Version
-        url     = $downloadUrl
-        sha256  = $hashes[$setupPath]
-        size    = (Get-Item -LiteralPath $setupPath).Length
-        notes   = $UpdateNotes
+        version  = $Version
+        url      = $downloadUrl
+        sha256   = $hashes[$setupPath]
+        size     = (Get-Item -LiteralPath $setupPath).Length
+        notes    = $UpdateNotes
+    }
+    if (-not $SkipPortable -and (Test-Path -LiteralPath $zipPath)) {
+        $zipName = Split-Path -Leaf $zipPath
+        $manifest['portableUrl'] = $UpdateBaseUrl.TrimEnd('/') + '/' + $zipName
+        $manifest['portableSha256'] = $hashes[$zipPath]
+        $manifest['portableSize'] = (Get-Item -LiteralPath $zipPath).Length
     }
     $updateJsonPath = Join-Path $distDir 'update.json'
     $json = $manifest | ConvertTo-Json

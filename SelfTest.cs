@@ -503,6 +503,86 @@ namespace MyFolderInfo
             }
 
             AssertTrue(server.Wait(5000), "local test update server finished");
+
+            // Portable manifest fields and install-kind detection.
+            Uri httpsManifest = new Uri("https://example.com/update.json");
+            UpdateManifest withPortable = UpdateService.ParseManifest(
+                "{\"version\":\"2.1.2\",\"url\":\"MyFolderInfo-Setup-2.1.2-x64.exe\",\"sha256\":\"" + expectedHash +
+                "\",\"portableUrl\":\"MyFolderInfo-2.1.2-win-x64-portable.zip\",\"portableSha256\":\"" + expectedHash + "\"}",
+                httpsManifest);
+            AssertTrue(withPortable.PortableUrl != null, "manifest portableUrl is read");
+            AssertEqual(
+                "https://example.com/MyFolderInfo-2.1.2-win-x64-portable.zip",
+                withPortable.PortableUrl.AbsoluteUri,
+                "relative portable URL is resolved against the manifest URL");
+            AssertEqual(expectedHash, withPortable.PortableSha256, "manifest portableSha256 is read");
+
+            UpdateManifest portablePackage = UpdateService.SelectPortablePackage(withPortable);
+            AssertTrue(portablePackage != null, "portable manifest selects a portable package");
+            AssertEqual(
+                withPortable.PortableUrl.AbsoluteUri,
+                portablePackage.DownloadUrl.AbsoluteUri,
+                "portable package downloads from the portable URL");
+            AssertEqual(expectedHash, portablePackage.Sha256, "portable package verifies the portable hash");
+
+            UpdateManifest installerOnly = UpdateService.ParseManifest(
+                "{\"version\":\"2.1.2\",\"url\":\"MyFolderInfo-Setup-2.1.2-x64.exe\",\"sha256\":\"" + expectedHash + "\"}",
+                httpsManifest);
+            AssertTrue(portablePackage != null && UpdateService.SelectPortablePackage(installerOnly) == null,
+                "manifest without portableUrl has no portable package");
+
+            bool rejectedPortableHash = false;
+            try
+            {
+                UpdateService.ParseManifest(
+                    "{\"version\":\"2.1.2\",\"url\":\"x.exe\",\"sha256\":\"" + expectedHash +
+                    "\",\"portableUrl\":\"p.zip\",\"portableSha256\":\"nope\"}",
+                    httpsManifest);
+            }
+            catch (InvalidDataException)
+            {
+                rejectedPortableHash = true;
+            }
+            AssertTrue(rejectedPortableHash, "manifest with an invalid portableSha256 is rejected");
+
+            bool rejectedPortableHttp = false;
+            try
+            {
+                UpdateService.ParseManifest(
+                    "{\"version\":\"2.1.2\",\"url\":\"x.exe\",\"sha256\":\"" + expectedHash +
+                    "\",\"portableUrl\":\"http://example.com/p.zip\",\"portableSha256\":\"" + expectedHash + "\"}",
+                    httpsManifest);
+            }
+            catch (InvalidDataException)
+            {
+                rejectedPortableHttp = true;
+            }
+            AssertTrue(rejectedPortableHttp, "https manifest refuses an http portable URL");
+
+            AssertEqual(
+                "MyFolderInfo-2.1.2-win-x64-portable.zip",
+                Path.GetFileName(UpdateService.GetPortableDownloadPath(withPortable)),
+                "portable download path uses the portable ZIP name");
+
+            string portableDir = Path.Combine(scratch, "portable-check");
+            Directory.CreateDirectory(portableDir);
+            string portableExe = Path.Combine(portableDir, "MyFolderInfo.exe");
+            AssertTrue(UpdateService.IsPortableInstall(portableExe),
+                "a folder without unins000.exe is a portable install");
+            File.WriteAllText(Path.Combine(portableDir, "unins000.exe"), string.Empty);
+            AssertTrue(!UpdateService.IsPortableInstall(portableExe),
+                "a folder with unins000.exe is an installed copy");
+            AssertTrue(UpdateService.IsWritableDirectory(portableDir),
+                "scratch app folder is writable");
+            AssertTrue(!UpdateService.IsWritableDirectory(Path.Combine(portableDir, "missing")),
+                "missing app folder is not writable");
+            AssertTrue(
+                DesktopShortcut.GetLinkPath().EndsWith("My Folder Info.lnk", StringComparison.OrdinalIgnoreCase),
+                "desktop shortcut path ends with the link name");
+            AssertEqual(
+                "MyFolderInfo-Setup-2.1.2-x64.exe",
+                Path.GetFileName(UpdateService.GetDownloadPath(withPortable)),
+                "installer download path uses the release version without a revision suffix");
         }
 
         private static void XmlRoundTrip(string scratch)

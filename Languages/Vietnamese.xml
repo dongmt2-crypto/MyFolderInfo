@@ -1027,6 +1027,30 @@
 </dsname>
 
 <dsname>
+<form>frmMain</form>
+    <tag>058</tag>
+    <gia_tri>Bản cập nhật portable đã được tải xuống. Ứng dụng sẽ thay thế các tệp và khởi động lại.</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>059</tag>
+    <gia_tri>Tạo shortcut Desktop</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>060</tag>
+    <gia_tri>Đã tạo shortcut trên Desktop: {0}</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>061</tag>
+    <gia_tri>Không thể tạo shortcut Desktop: {0}</gia_tri>
+</dsname>
+
+<dsname>
 <form>frmScanMode</form>
     <tag>000</tag>
     <gia_tri>Quét thư mục</gia_tri>

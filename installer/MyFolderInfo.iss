@@ -11,10 +11,10 @@
 #define MyAppExeName "MyFolderInfo.exe"
 
 #ifndef MyAppVersion
-  #define MyAppVersion "2.1.1"
+  #define MyAppVersion "2.1.2"
 #endif
 #ifndef MyVersionQuad
-  #define MyVersionQuad "2.1.1.0"
+  #define MyVersionQuad "2.1.2.0"
 #endif
 #ifndef MySourceDir
   #define MySourceDir "..\artifacts\publish\win-x64"
@@ -66,7 +66,9 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "vietnamese"; MessagesFile: "Languages\Vietnamese.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+; Checked by default: the installer creates a Desktop shortcut as well as the
+; Start Menu one. Users can still clear it in the wizard or pass /NOICONS.
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
 ; Application binaries plus Languages\ and Images\. Config.xml, Options.xml and

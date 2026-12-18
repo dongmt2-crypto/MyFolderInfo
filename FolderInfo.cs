@@ -765,6 +765,33 @@ namespace MyFolderInfo
             }
         }
 
+        private void CreateDesktopShortcutToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            string header = GetUiText("059", "Tạo shortcut Desktop");
+            string appPath = Environment.ProcessPath ?? Application.ExecutablePath;
+
+            try
+            {
+                string linkPath = DesktopShortcut.Create(appPath, "My Folder Info");
+                MessageBox.Show(
+                    this,
+                    string.Format(GetUiText("060", "Đã tạo shortcut trên Desktop: {0}"), linkPath),
+                    header,
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                ErrorLog.Current?.Write("Could not create desktop shortcut.", ex);
+                MessageBox.Show(
+                    this,
+                    string.Format(GetUiText("061", "Không thể tạo shortcut Desktop: {0}"), ex.Message),
+                    header,
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+        }
+
         private void CompareToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (_listTree1 == null || _listTree2 == null)
@@ -897,7 +924,17 @@ namespace MyFolderInfo
                     return;
                 }
 
-                string downloadPath = UpdateService.GetDownloadPath(manifest);
+                string appPath = Environment.ProcessPath ?? Application.ExecutablePath;
+                UpdateManifest portablePackage = UpdateService.IsPortableInstall(appPath)
+                    && UpdateService.IsWritableDirectory(Path.GetDirectoryName(appPath))
+                        ? UpdateService.SelectPortablePackage(manifest)
+                        : null;
+                bool usePortableZip = portablePackage != null;
+                UpdateManifest package = portablePackage ?? manifest;
+
+                string downloadPath = usePortableZip
+                    ? UpdateService.GetPortableDownloadPath(package)
+                    : UpdateService.GetDownloadPath(package);
                 using var cts = new CancellationTokenSource();
                 _updateCts = cts;
                 using var progress = new FrmProgress(GetUiText("055", "Đang tải bản cập nhật..."));
@@ -907,7 +944,7 @@ namespace MyFolderInfo
                 try
                 {
                     await UpdateService.DownloadAndVerifyAsync(
-                        manifest,
+                        package,
                         downloadPath,
                         (received, total) => progress.ReportDownload(received, total),
                         cts.Token);
@@ -940,10 +977,18 @@ namespace MyFolderInfo
                 }
 
                 CloseProgress(progress);
-                _log(GetUiText("057", "Bản cập nhật đã được tải xuống. Ứng dụng sẽ khởi động lại để hoàn tất cập nhật."));
 
-                string appPath = Environment.ProcessPath ?? Application.ExecutablePath;
-                UpdateService.StartInstallerAndRestart(downloadPath, appPath);
+                if (usePortableZip)
+                {
+                    _log(GetUiText("058", "Bản cập nhật portable đã được tải xuống. Ứng dụng sẽ thay thế các tệp và khởi động lại."));
+                    UpdateService.StartPortableUpdateAndRestart(downloadPath, appPath, Environment.ProcessId);
+                }
+                else
+                {
+                    _log(GetUiText("057", "Bản cập nhật đã được tải xuống. Ứng dụng sẽ khởi động lại để hoàn tất cập nhật."));
+                    UpdateService.StartInstallerAndRestart(downloadPath, appPath);
+                }
+
                 Close();
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)

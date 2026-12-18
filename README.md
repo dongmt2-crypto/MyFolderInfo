@@ -2,7 +2,7 @@
 
 **My Folder Info** là ứng dụng Windows viết bằng C# / WinForms (.NET 8) để quét thư mục, lưu cây thư mục dưới dạng XML, so sánh hai cây thư mục, tìm kiếm và quản lý thông tin thư mục/tập tin.
 
-- **Phiên bản hiện tại:** 2.1.1
+- **Phiên bản hiện tại:** 2.1.2
 - **Nền tảng:** Windows 10 (1607 trở lên) / Windows 11, x64
 - **Giao diện:** Tiếng Việt, English
 - **Tác giả:** DongMT Nguyen — sản phẩm từ năm 2009
@@ -71,7 +71,7 @@ Bộ cài:
 
 - Cài theo người dùng vào `%LOCALAPPDATA%\Programs\My Folder Info`, **không cần quyền quản trị**.
 - Đã gồm .NET 8 runtime nên máy đích không cần cài .NET.
-- Tạo shortcut trong Start Menu (và Desktop nếu chọn) cùng mục gỡ cài đặt trong **Apps & features**.
+- Tạo shortcut trong Start Menu và Desktop (bật sẵn trong trình cài đặt; có thể bỏ chọn hoặc dùng `/NOICONS`) cùng mục gỡ cài đặt trong **Apps & features**.
 - Khi nâng cấp, giữ nguyên `Config.xml`, `Options.xml`, `Events.xml` hiện có.
 
 ### 2. Bản portable
@@ -81,6 +81,8 @@ Bộ cài:
 3. Chạy `MyFolderInfo.exe`.
 
 > Ứng dụng đọc/ghi các tệp cấu hình ngay cạnh file `.exe`, vì vậy không nên đặt bản portable trong thư mục chỉ đọc (ví dụ `Program Files`).
+>
+> Bản portable không có shortcut sẵn. Mở ứng dụng rồi chọn **Công cụ → Tạo shortcut Desktop** để tạo shortcut `My Folder Info.lnk` trên Desktop trỏ tới đúng file portable đang chạy.
 
 ### 3. Yêu cầu hệ thống
 
@@ -103,7 +105,7 @@ Bộ cài:
    - Có thể chỉnh `CompareUrl` cho từng nhánh trước khi so sánh.
 6. Các menu chính:
    - **Tùy chọn:** Options, Color.
-   - **Công cụ:** So sánh tập tin, Tìm trực tiếp, Hình ảnh, Sự kiện.
+   - **Công cụ:** So sánh tập tin, Tìm trực tiếp, Hình ảnh, Sự kiện, Tạo shortcut Desktop.
    - **Hỗ Trợ:** Giới thiệu, Cập nhật.
 
 ## Cập nhật ứng dụng
@@ -120,21 +122,29 @@ Khi chọn **Hỗ Trợ → Cập nhật**, ứng dụng sẽ:
 1. Tải `update.json` và so sánh phiên bản với phiên bản đang chạy.
 2. Thông báo nếu đã là phiên bản mới nhất.
 3. Nếu có phiên bản mới, hỏi người dùng có muốn tải và cập nhật hay không.
-4. Tải bộ cài, hiển thị tiến trình và cho phép hủy.
+4. Tải gói phù hợp (bộ cài, hoặc gói portable ZIP nếu đang chạy bản portable), hiển thị tiến trình và cho phép hủy.
 5. Kiểm tra SHA-256 của file tải về.
-6. Chạy bộ cài ở chế độ im lặng, gỡ file tạm và khởi động lại ứng dụng.
+6. Cập nhật và khởi động lại:
+   - **Bản cài:** chạy bộ cài ở chế độ im lặng, gỡ file tạm và mở bản vừa cài.
+   - **Bản portable** (không có `unins000.exe` cạnh file `.exe`): dùng gói portable ZIP, giải nén đè lên thư mục ứng dụng, giữ nguyên `Config.xml`, `Options.xml`, `Events.xml`, rồi mở lại đúng file portable đó (đã là bản mới).
+   - Nếu manifest không có gói portable hoặc thư mục portable không ghi được, ứng dụng chuyển sang chạy bộ cài và mở bản đã cài (không mở lại file portable cũ).
 
 Định dạng `update.json`:
 
 ```json
 {
-  "version": "2.1.1",
-  "url": "https://github.com/dongmt2-crypto/MyFolderInfo/releases/download/v2.1.1/MyFolderInfo-Setup-2.1.1-x64.exe",
+  "version": "2.1.2",
+  "url": "https://github.com/dongmt2-crypto/MyFolderInfo/releases/download/v2.1.2/MyFolderInfo-Setup-2.1.2-x64.exe",
   "sha256": "<64 ký tự hex>",
-  "size": 51442000,
-  "notes": "Ghi chú phát hành"
+  "size": 51443246,
+  "notes": "Ghi chú phát hành",
+  "portableUrl": "https://github.com/dongmt2-crypto/MyFolderInfo/releases/download/v2.1.2/MyFolderInfo-2.1.2-win-x64-portable.zip",
+  "portableSha256": "<64 ký tự hex>",
+  "portableSize": 67011774
 }
 ```
+
+`portableUrl` và `portableSha256` là tùy chọn nhưng cần có để cập nhật trực tiếp bản portable. Có thể dùng URL tương đối so với URL của manifest.
 
 Chi tiết cách tạo bản phát hành và bộ cài xem tại [`installer/README.md`](installer/README.md).
 
@@ -153,6 +163,7 @@ Các tệp sau nằm **cạnh file `MyFolderInfo.exe`** (với bản cài: `%LOC
 - Các tệp XML được ghi theo kiểu atomic (qua file tạm rồi thay thế), nên có thể xuất hiện file `.tmp` / `.bak` tạm thời.
 - Khi nâng cấp bằng bộ cài, `Config.xml`, `Options.xml`, `Events.xml` **không bị ghi đè**.
 - Log lỗi được ghi tại `%LOCALAPPDATA%\MyFolderInfo\error.log`.
+- Nếu helper cập nhật portable không ghi đè được tệp nào, chi tiết được ghi tại `update-error.log` cạnh file `.exe`.
 - Báo cáo self-test được ghi tại `%LOCALAPPDATA%\MyFolderInfo\selftest.txt`.
 
 ### Ghi đè URL cập nhật
