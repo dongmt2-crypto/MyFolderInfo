@@ -1,10 +1,10 @@
 {
     "version":  "2.1.2",
     "url":  "https://github.com/dongmt2-crypto/MyFolderInfo/releases/download/v2.1.2/MyFolderInfo-Setup-2.1.2-x64.exe",
-    "sha256":  "0d37ab1fab696a27adbbfaccf1feb10f527ad772d80694852ab2f25d1ad1029e",
-    "size":  51443246,
+    "sha256":  "3481e2e97059ac143037bb6675bfa0377ec35da95cb8ea5d08fc25ea41fa4d8b",
+    "size":  51448999,
     "notes":  "Bản 2.1.2: bản portable tự cập nhật tại chỗ và giữ cấu hình; sau khi cài, ứng dụng mở đúng bản mới; thêm shortcut Desktop.",
     "portableUrl":  "https://github.com/dongmt2-crypto/MyFolderInfo/releases/download/v2.1.2/MyFolderInfo-2.1.2-win-x64-portable.zip",
-    "portableSha256":  "42e692e77ff16f96027a31ddfc610ac7cea9b5bc0fa90d13fc38a04160dd1a7e",
-    "portableSize":  67011774
+    "portableSha256":  "d016ec663f2919a2d005e16e30193baf2321c47db891070bf3ccb5efb7b28ab4",
+    "portableSize":  67011631
 }
