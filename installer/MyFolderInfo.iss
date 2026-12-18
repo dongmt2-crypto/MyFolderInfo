@@ -11,10 +11,10 @@
 #define MyAppExeName "MyFolderInfo.exe"
 
 #ifndef MyAppVersion
-  #define MyAppVersion "2.0.0"
+  #define MyAppVersion "2.1.1"
 #endif
 #ifndef MyVersionQuad
-  #define MyVersionQuad "2.0.0.0"
+  #define MyVersionQuad "2.1.1.0"
 #endif
 #ifndef MySourceDir
   #define MySourceDir "..\artifacts\publish\win-x64"

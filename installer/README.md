@@ -54,7 +54,7 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -SkipInst
 powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -SkipPortable
 
 # Đặt version khác với <Version> trong MyFolderInfo.csproj
-powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -Version 2.1.0
+powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -Version 2.1.1
 
 # Đặt URL tải installer và ghi chú phát hành trong update.json
 powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 `
@@ -77,8 +77,8 @@ Quy trình phát hành:
 
 ```json
 {
-  "version": "2.1.0",
-  "url": "https://my-server.example.com/MyFolderInfo/MyFolderInfo-Setup-2.1.0-x64.exe",
+  "version": "2.1.1",
+  "url": "https://my-server.example.com/MyFolderInfo/MyFolderInfo-Setup-2.1.1-x64.exe",
   "sha256": "<64 ký tự hex>",
   "size": 51453952,
   "notes": "Ghi chú phát hành (không bắt buộc)"
@@ -96,7 +96,7 @@ Quy trình phát hành:
 
 ## Ghi chú
 
-- Version mặc định lấy từ `<Version>` trong `MyFolderInfo.csproj` (hiện tại `2.0.0`).
+- Version mặc định lấy từ `<Version>` trong `MyFolderInfo.csproj` (hiện tại `2.1.1`).
 - Ứng dụng chỉ hỗ trợ Windows 10 1607+ / Windows 11 x64 (do dùng .NET 8 và `win-x64`).
 - Nếu muốn ký số (code signing), ký file setup sau khi build bằng `signtool` với chứng chỉ của bạn.
-- Có thể mở trực tiếp `MyFolderInfo.iss` bằng Inno Setup IDE sau khi đã publish vào `artifacts\publish\win-x64`; khi đó version mặc định trong script là `2.0.0` (nhớ đồng bộ với csproj).
+- Có thể mở trực tiếp `MyFolderInfo.iss` bằng Inno Setup IDE sau khi đã publish vào `artifacts\publish\win-x64`; khi đó version mặc định trong script là `2.1.1` (nhớ đồng bộ với csproj).
