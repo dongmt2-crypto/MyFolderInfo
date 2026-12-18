@@ -136,11 +136,11 @@ Khi chọn **Hỗ Trợ → Cập nhật**, ứng dụng sẽ:
   "version": "2.1.3",
   "url": "https://github.com/dongmt2-crypto/MyFolderInfo/releases/download/v2.1.3/MyFolderInfo-Setup-2.1.3-x64.exe",
   "sha256": "<64 ký tự hex>",
-  "size": 51442849,
+  "size": 51445369,
   "notes": "Ghi chú phát hành",
   "portableUrl": "https://github.com/dongmt2-crypto/MyFolderInfo/releases/download/v2.1.3/MyFolderInfo-2.1.3-win-x64-portable.zip",
   "portableSha256": "<64 ký tự hex>",
-  "portableSize": 67011629
+  "portableSize": 67011632
 }
 ```
 
