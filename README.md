@@ -131,7 +131,7 @@ Khi chọn **Hỗ Trợ → Cập nhật**, ứng dụng sẽ:
   "version": "2.1.1",
   "url": "https://github.com/dongmt2-crypto/MyFolderInfo/releases/download/v2.1.1/MyFolderInfo-Setup-2.1.1-x64.exe",
   "sha256": "<64 ký tự hex>",
-  "size": 51445945,
+  "size": 51442000,
   "notes": "Ghi chú phát hành"
 }
 ```
