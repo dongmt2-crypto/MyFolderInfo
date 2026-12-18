@@ -54,6 +54,8 @@ namespace MyFolderInfo
         private string _lengthLabel = "Length";
 
         private CancellationTokenSource _scanCts;
+        private CancellationTokenSource _updateCts;
+        private bool _isUpdating;
 
         /// <summary>
         /// Returns a still-usable instance of a cached modeless window, or a fresh one.
@@ -818,6 +820,172 @@ namespace MyFolderInfo
             _frmEvents.BringToFront();
         }
 
+        private void IntroductionToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            MessageBox.Show(
+                this,
+                "Sản phẩm của DongMT Nguyen từ năm 2009",
+                GetUiText("049", "Giới thiệu"),
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+        }
+
+        private async void UpdateToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            if (_isUpdating)
+            {
+                return;
+            }
+
+            _isUpdating = true;
+            updateToolStripMenuItem.Enabled = false;
+            string header = GetUiText("050", "Cập nhật");
+
+            try
+            {
+                _log(GetUiText("051", "Đang kiểm tra cập nhật..."));
+                UseWaitCursor = true;
+
+                Version current = UpdateService.GetCurrentVersion();
+                UpdateManifest manifest;
+
+                try
+                {
+                    manifest = await UpdateService.FetchManifestAsync(UpdateService.GetManifestUrl());
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    ErrorLog.Current?.Write("Update check failed.", ex);
+                    UseWaitCursor = false;
+                    MessageBox.Show(
+                        this,
+                        string.Format(GetUiText("052", "Không thể kiểm tra cập nhật: {0}"), ex.Message),
+                        header,
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                    return;
+                }
+
+                UseWaitCursor = false;
+
+                if (!UpdateService.IsNewer(manifest.Version, current))
+                {
+                    MessageBox.Show(
+                        this,
+                        string.Format(
+                            GetUiText("053", "Bạn đang dùng phiên bản mới nhất ({0})."),
+                            UpdateService.FormatVersion(current)),
+                        header,
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                    return;
+                }
+
+                string confirm = string.Format(
+                    GetUiText("054", "Đã có phiên bản mới {0} (phiên bản hiện tại {1}). Bạn có muốn tải xuống và cập nhật ngay không?"),
+                    manifest.Version,
+                    UpdateService.FormatVersion(current));
+
+                if (!string.IsNullOrWhiteSpace(manifest.Notes))
+                {
+                    confirm += Environment.NewLine + Environment.NewLine + manifest.Notes;
+                }
+
+                if (MessageBox.Show(this, confirm, header, MessageBoxButtons.YesNo, MessageBoxIcon.Question)
+                    != DialogResult.Yes)
+                {
+                    return;
+                }
+
+                string downloadPath = UpdateService.GetDownloadPath(manifest);
+                using var cts = new CancellationTokenSource();
+                _updateCts = cts;
+                using var progress = new FrmProgress(GetUiText("055", "Đang tải bản cập nhật..."));
+                progress.CancelRequested += (_, _) => cts.Cancel();
+                progress.Show(this);
+
+                try
+                {
+                    await UpdateService.DownloadAndVerifyAsync(
+                        manifest,
+                        downloadPath,
+                        (received, total) => progress.ReportDownload(received, total),
+                        cts.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    CloseProgress(progress);
+                    if (!IsDisposed)
+                    {
+                        _log("Ready");
+                    }
+
+                    return;
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    ErrorLog.Current?.Write("Update download failed.", ex);
+                    CloseProgress(progress);
+                    MessageBox.Show(
+                        this,
+                        string.Format(GetUiText("056", "Cập nhật thất bại: {0}"), ex.Message),
+                        header,
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                    return;
+                }
+                finally
+                {
+                    _updateCts = null;
+                }
+
+                CloseProgress(progress);
+                _log(GetUiText("057", "Bản cập nhật đã được tải xuống. Ứng dụng sẽ khởi động lại để hoàn tất cập nhật."));
+
+                string appPath = Environment.ProcessPath ?? Application.ExecutablePath;
+                UpdateService.StartInstallerAndRestart(downloadPath, appPath);
+                Close();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                ErrorLog.Current?.Write("Unexpected update error.", ex);
+                MessageBox.Show(this, ex.Message, header, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _isUpdating = false;
+                _updateCts = null;
+
+                if (!IsDisposed)
+                {
+                    UseWaitCursor = false;
+                    updateToolStripMenuItem.Enabled = true;
+                    _log("Ready");
+                }
+            }
+        }
+
+        private void CloseProgress(FrmProgress progress)
+        {
+            try
+            {
+                if (progress != null && !progress.IsDisposed)
+                {
+                    progress.Close();
+                }
+            }
+            catch (ObjectDisposedException)
+            {
+                // Already closed while the download was unwinding.
+            }
+        }
+
+        private string GetUiText(string id, string fallback)
+        {
+            string text = _clsLanguage?.GetMessage(id);
+            return string.IsNullOrWhiteSpace(text) ? fallback : text;
+        }
+
         private void ExecutionMenu_Click(object sender, EventArgs e)
         {
             if (_rightSelectNode == null
@@ -1229,6 +1397,7 @@ namespace MyFolderInfo
         {
             _scanCts?.Cancel();
             _scanCts?.Dispose();
+            _updateCts?.Cancel();
             _userMediaUC?.Dispose();
             base.OnFormClosed(e);
         }

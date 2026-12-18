@@ -967,6 +967,66 @@
 </dsname>
 
 <dsname>
+<form>frmMain</form>
+    <tag>048</tag>
+    <gia_tri>Hỗ Trợ</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>049</tag>
+    <gia_tri>Giới thiệu</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>050</tag>
+    <gia_tri>Cập nhật</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>051</tag>
+    <gia_tri>Đang kiểm tra cập nhật...</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>052</tag>
+    <gia_tri>Không thể kiểm tra cập nhật: {0}</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>053</tag>
+    <gia_tri>Bạn đang dùng phiên bản mới nhất ({0}).</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>054</tag>
+    <gia_tri>Đã có phiên bản mới {0} (phiên bản hiện tại {1}). Bạn có muốn tải xuống và cập nhật ngay không?</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>055</tag>
+    <gia_tri>Đang tải bản cập nhật...</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>056</tag>
+    <gia_tri>Cập nhật thất bại: {0}</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>057</tag>
+    <gia_tri>Bản cập nhật đã được tải xuống. Ứng dụng sẽ khởi động lại để hoàn tất cập nhật.</gia_tri>
+</dsname>
+
+<dsname>
 <form>frmScanMode</form>
     <tag>000</tag>
     <gia_tri>Quét thư mục</gia_tri>

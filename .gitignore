@@ -36,3 +36,6 @@ packages/
 # Large exported folder-tree data files (not source)
 /Drive G4.xml
 /soft.xml
+
+# Installer build output (publish, portable ZIP, setup, checksums)
+/artifacts/

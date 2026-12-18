@@ -974,6 +974,66 @@
 </dsname>
 
 <dsname>
+<form>frmMain</form>
+    <tag>048</tag>
+    <gia_tri>Help</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>049</tag>
+    <gia_tri>About</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>050</tag>
+    <gia_tri>Update</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>051</tag>
+    <gia_tri>Checking for updates...</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>052</tag>
+    <gia_tri>Could not check for updates: {0}</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>053</tag>
+    <gia_tri>You are using the latest version ({0}).</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>054</tag>
+    <gia_tri>A new version {0} is available (current version {1}). Do you want to download and update now?</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>055</tag>
+    <gia_tri>Downloading update...</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>056</tag>
+    <gia_tri>Update failed: {0}</gia_tri>
+</dsname>
+
+<dsname>
+<form>frmMain</form>
+    <tag>057</tag>
+    <gia_tri>The update has been downloaded. The app will restart to complete the update.</gia_tri>
+</dsname>
+
+<dsname>
 <form>frmScanMode</form>
     <tag>000</tag>
     <gia_tri>Scan folder</gia_tri>

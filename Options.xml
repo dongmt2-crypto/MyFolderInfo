@@ -30,4 +30,9 @@
     <ten_tt>aa</ten_tt>
     <gia_tri>1</gia_tri>
   </dsname>
+  <dsname>
+    <thuoc_tinh>Update_Url</thuoc_tinh>
+    <ten_tt>aa</ten_tt>
+    <gia_tri>https://raw.githubusercontent.com/dongmt2-crypto/MyFolderInfo/master/update.json</gia_tri>
+  </dsname>
 </dsname>

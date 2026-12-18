@@ -3,9 +3,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml;
 using MyFolderInfo.Model;
@@ -46,6 +50,7 @@ namespace MyFolderInfo
                 () => ScanSkipsUnreadableEntries(scratch));
             Check("path: unreadable folders are diagnosed, not mislabelled", () => PathProbeChecks(scratch));
             Check("path: translations carry the diagnostics", () => LanguageFilesCarryDriveDiagnostics());
+            Check("update: version parsing, manifest and download", () => UpdateChecks(scratch));
             Check("xml: write then read round trip", () => XmlRoundTrip(scratch));
             Check("xml: text export", () => TextExport(scratch));
             Check("context menu: folder and file nodes are both openable", () => ShellTargets(scratch));
@@ -369,6 +374,135 @@ namespace MyFolderInfo
                         $"{name} message {id:000} has text");
                 }
             }
+        }
+
+        private static void UpdateChecks(string scratch)
+        {
+            AssertTrue(UpdateService.TryParseVersion("2.0.0", out Version plain), "plain version parses");
+            AssertEqual("2.0.0.0", plain.ToString(), "plain version is normalized to four parts");
+            AssertTrue(UpdateService.TryParseVersion("v2.1.0-beta+build", out Version tagged),
+                "tagged version parses");
+            AssertEqual("2.1.0.0", tagged.ToString(), "tagged version is normalized");
+            AssertTrue(!UpdateService.TryParseVersion("not-a-version", out _),
+                "garbage version is rejected");
+            AssertTrue(UpdateService.IsNewer("2.1.0", plain), "2.1.0 is newer than 2.0.0");
+            AssertTrue(!UpdateService.IsNewer("2.0.0", plain), "same version is not newer");
+            AssertTrue(!UpdateService.IsNewer("1.9.9", plain), "older version is not newer");
+
+            byte[] payload = Encoding.UTF8.GetBytes("MyFolderInfo update payload");
+            string expectedHash;
+            using (SHA256 sha = SHA256.Create())
+            {
+                expectedHash = Convert.ToHexString(sha.ComputeHash(payload)).ToLowerInvariant();
+            }
+
+            bool rejectedMissingHash = false;
+            try
+            {
+                UpdateService.ParseManifest(
+                    "{\"version\":\"2.1.0\",\"url\":\"x.exe\"}",
+                    new Uri("https://example.com/update.json"));
+            }
+            catch (InvalidDataException)
+            {
+                rejectedMissingHash = true;
+            }
+            AssertTrue(rejectedMissingHash, "manifest without sha256 is rejected");
+
+            bool rejectedHttpDownload = false;
+            try
+            {
+                UpdateService.ParseManifest(
+                    "{\"version\":\"2.1.0\",\"url\":\"http://example.com/x.exe\",\"sha256\":\"" + expectedHash + "\"}",
+                    new Uri("https://example.com/update.json"));
+            }
+            catch (InvalidDataException)
+            {
+                rejectedHttpDownload = true;
+            }
+            AssertTrue(rejectedHttpDownload, "https manifest refuses an http download URL");
+
+            string[] lines = new[]
+            {
+                "{\"version\":\"2.1.0\",\"url\":\"MyFolderInfo-Setup-2.1.0-x64.exe\",\"sha256\":\"" +
+                    expectedHash + "\",\"notes\":\"Test release\"}",
+            };
+            byte[] manifestBody = Encoding.UTF8.GetBytes(lines[0]);
+
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            string baseUrl = $"http://127.0.0.1:{port}/";
+
+            Task server = Task.Run(async () =>
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    using TcpClient client = await listener.AcceptTcpClientAsync();
+                    using NetworkStream stream = client.GetStream();
+                    using var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, leaveOpen: true);
+                    string requestLine = await reader.ReadLineAsync() ?? string.Empty;
+                    while (!string.IsNullOrEmpty(await reader.ReadLineAsync()))
+                    {
+                    }
+
+                    bool isManifest = requestLine.StartsWith("GET /update.json ", StringComparison.Ordinal);
+                    bool isFile = requestLine.StartsWith(
+                        "GET /MyFolderInfo-Setup-2.1.0-x64.exe ", StringComparison.Ordinal);
+                    byte[] body = isManifest ? manifestBody : payload;
+                    string status = isManifest || isFile ? "200 OK" : "404 Not Found";
+                    string contentType = isManifest ? "application/json" : "application/octet-stream";
+                    string headers =
+                        $"HTTP/1.1 {status}\r\n" +
+                        $"Content-Type: {contentType}\r\n" +
+                        $"Content-Length: {body.Length}\r\n" +
+                        "Connection: close\r\n\r\n";
+                    byte[] headerBytes = Encoding.ASCII.GetBytes(headers);
+                    await stream.WriteAsync(headerBytes, 0, headerBytes.Length);
+                    await stream.WriteAsync(body, 0, body.Length);
+                    await stream.FlushAsync();
+                }
+            });
+
+            try
+            {
+                UpdateManifest manifest = UpdateService
+                    .FetchManifestAsync(baseUrl + "update.json")
+                    .GetAwaiter()
+                    .GetResult();
+
+                AssertEqual("2.1.0", manifest.Version, "manifest version is read");
+                AssertEqual(expectedHash, manifest.Sha256, "manifest sha256 is read");
+                AssertEqual("Test release", manifest.Notes, "manifest notes are read");
+                AssertEqual(
+                    baseUrl + "MyFolderInfo-Setup-2.1.0-x64.exe",
+                    manifest.DownloadUrl.AbsoluteUri,
+                    "relative download URL is resolved against the manifest URL");
+
+                long reported = -1;
+                string destination = Path.Combine(scratch, "update-download", "setup.exe");
+                UpdateService
+                    .DownloadAndVerifyAsync(
+                        manifest,
+                        destination,
+                        (received, total) => reported = received)
+                    .GetAwaiter()
+                    .GetResult();
+
+                AssertTrue(File.Exists(destination), "verified update file is moved into place");
+                AssertTrue(!File.Exists(destination + ".part"), "temporary .part file is cleaned up");
+                AssertEqual((long)payload.Length, reported, "progress reports the downloaded byte count");
+                AssertEqual(
+                    expectedHash,
+                    UpdateService.ComputeSha256Async(destination).GetAwaiter().GetResult(),
+                    "downloaded update matches the manifest hash");
+            }
+            finally
+            {
+                listener.Stop();
+            }
+
+            AssertTrue(server.Wait(5000), "local test update server finished");
         }
 
         private static void XmlRoundTrip(string scratch)
